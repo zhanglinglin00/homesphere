@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HomeSphere · 设备管理</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 15px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+      color: #1d2a3a;
+      background: #f1f5f9;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { padding: 22px max(22px, calc((100vw - 1180px) / 2)); background: #13243a; color: white; }
+    header h1 { margin: 0; font-size: 22px; }
+    header p { margin: 5px 0 0; color: #b7c6d9; }
+    main { max-width: 1180px; margin: 22px auto; padding: 0 18px 36px; display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+    section { min-width: 0; background: white; border: 1px solid #dbe3ed; border-radius: 12px; padding: 18px; box-shadow: 0 3px 12px #14283d0a; }
+    section.wide { grid-column: 1 / -1; }
+    h2 { margin: 0 0 14px; font-size: 17px; }
+    h3 { font-size: 15px; }
+    .row { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    select, input, button { font: inherit; border: 1px solid #c8d3df; border-radius: 7px; padding: 8px 10px; background: white; color: inherit; }
+    input { min-width: 0; }
+    button { cursor: pointer; border: 0; color: white; background: #1769aa; font-weight: 600; }
+    button.secondary { background: #52667c; }
+    button.selected { background: #0a4e82; outline: 2px solid #92c8ee; }
+    button:disabled { opacity: .55; cursor: wait; }
+    input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #8bc9fa; outline-offset: 2px; }
+    .device-grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); }
+    .device { min-width: 0; padding: 13px; border: 1px solid #dce4ed; border-radius: 9px; transition: border-color .2s, background-color .2s, box-shadow .2s; }
+    .device.is-online { border-color: #9bd6b1; background: #f5fcf7; }
+    .device.is-offline { border-color: #e7b5b5; background: #fff8f8; }
+    .device.is-powered-on { box-shadow: inset 3px 0 #28a45d; }
+    .device.is-powered-off { box-shadow: inset 3px 0 #9aa8b7; }
+    .device-heading { display: flex; gap: 10px; align-items: center; margin-bottom: 5px; }
+    .device-icon { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px; background: #e9f2fb; font-size: 21px; }
+    .device.is-offline .device-icon { background: #f2e9e9; filter: grayscale(1); }
+    .device h3 { margin: 0; }
+    .muted { color: #607086; font-size: 13px; }
+    .status { display: flex; gap: 6px; flex-wrap: wrap; margin: 9px 0; font-size: 12px; }
+    .state-badge, .state-value { display: inline-flex; gap: 4px; align-items: center; border-radius: 999px; padding: 3px 8px; background: #eef2f6; color: #425266; }
+    .state-badge.online { background: #e0f5e8; color: #17643a; }
+    .state-badge.offline { background: #fde7e7; color: #9b2929; }
+    .state-badge.power-on { background: #e2f5e8; color: #17643a; }
+    .state-badge.power-off { background: #edf0f3; color: #536274; }
+    .state-value { border-radius: 6px; background: #eef5fb; color: #36536f; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions button { padding: 6px 8px; font-size: 12px; }
+    .result { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 8px; padding: 11px; background: #f5f8fb; min-height: 44px; }
+    .error { color: #a12e2e; }
+    .success { color: #17643a; }
+    .citation, .event { font-size: 12px; color: #44647f; margin-top: 8px; }
+    .field { display: flex; gap: 7px; align-items: center; }
+    .field input { width: 110px; }
+    .toolbar { margin-top: 12px; }
+    .help { margin: -5px 0 12px; color: #607086; font-size: 13px; }
+    section h2 { display: flex; align-items: center; gap: 8px; }
+    .step { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #e8f2fb; color: #1769aa; font-size: 12px; }
+    .scene-description { margin: 0 0 10px; min-height: 20px; color: #607086; font-size: 13px; }
+    @media(max-width: 760px) {
+      main { grid-template-columns: 1fr; }
+      section.wide { grid-column: auto; }
+      .api-input { flex: 1 1 220px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>HomeSphere · 家庭设备管理</h1>
+  <p>Web UI → 学生后端 API → Java 对象接口模拟器 · 课程演示环境</p>
+</header>
+<main>
+  <section class="wide">
+    <h2>连接与家庭</h2>
+    <div class="row">
+      <label for="api">后端地址</label>
+      <input class="api-input" id="api" value="http://localhost:8081/api/v1" size="36">
+      <label for="user">演示身份</label>
+      <select id="user">
+        <option value="1">演示用户 1</option>
+        <option value="2">演示用户 2</option>
+      </select>
+      <button id="connect">连接并加载</button>
+      <span class="muted">演示身份头仅用于本地课程；需由学生后端实现，不是生产认证</span>
+    </div>
+    <div id="connection" class="muted" role="status" aria-live="polite">等待连接。</div>
+    <div id="homes" class="row toolbar" aria-label="可访问家庭"></div>
+    <div id="devices" class="device-grid" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>设备知识问答（RAG）</h2>
+    <form id="knowledgeForm" class="row">
+      <input id="question" placeholder="例如：空调设定温度范围是多少？" style="flex:1" required>
+      <button id="ask" type="submit">提问</button>
+    </form>
+    <div id="knowledge" class="result" role="status" aria-live="polite">答案会附带可核验的知识来源；无相关依据时将拒答。</div>
+  </section>
+
+  <section>
+    <h2><span class="step">1</span>查询设备状态</h2>
+    <p class="help">先连接并选择家庭，再选一台设备查看实时状态。设备清单和当前状态也显示在上方设备卡片中。</p>
+    <form id="statusForm" class="row">
+      <label for="statusDevice">目标设备</label>
+      <select id="statusDevice" required aria-label="要查询状态的设备"></select>
+      <button id="statusAsk" type="submit">查询状态</button>
+    </form>
+    <div id="statusResult" class="result" role="status" aria-live="polite">等待选择设备。</div>
+  </section>
+
+  <section>
+    <h2><span class="step">2</span>执行预定义场景</h2>
+    <p class="help">从当前家庭已配置的场景中选择一个。系统只执行场景内预先定义的设备动作。</p>
+    <form id="sceneForm" class="row">
+      <label for="sceneSelect">场景</label>
+      <select id="sceneSelect" required aria-label="要执行的家庭场景"></select>
+      <button id="sceneRun" type="submit">执行场景</button>
+    </form>
+    <p id="sceneDescription" class="scene-description">请先连接并选择家庭以加载场景。</p>
+    <div id="sceneResult" class="result" role="status" aria-live="polite">执行结果会显示在这里。</div>
+  </section>
+
+  <section class="wide">
+    <h2><span class="step">3</span>自然语言多设备 Agent</h2>
+    <p class="help">可让多台设备执行不同操作，例如“打开主卧空调，并把客厅灯亮度调到 60%”，也可输入“执行影院模式”运行已定义场景。当前家庭内所有设备均可选择；每次最多执行 10 项操作，逐项显示结果。门锁解锁及不支持的命令仍会被拒绝。</p>
+    <form id="singleCommandForm" class="row">
+      <label for="singleCommandMessage">设备操作或场景请求</label>
+      <input id="singleCommandMessage" placeholder="例如：打开主卧空调，并把客厅灯调到 60%" style="flex:1" required>
+      <button id="singleCommandAsk" type="submit">分析并执行</button>
+    </form>
+    <div id="singleCommandResult" class="result" role="status" aria-live="polite">先连接并选择家庭，再输入自然语言指令。执行前会按当前家庭设备目录进行校验。</div>
+  </section>
+
+  <section>
+    <h2>设备直接控制</h2>
+    <p class="help">不使用 Agent。请在上方设备卡片中选择“开启”“关闭”或设备专属操作，状态会就地更新。</p>
+    <div class="result">适合明确、可预测的单次操作；门锁解锁等危险操作不开放。</div>
+  </section>
+
+  <section>
+    <h2>我的操作记录</h2>
+    <p class="help">查看当前演示用户最近由 Agent 发起的操作结果。</p>
+    <button id="loadAudit" class="secondary" type="button">加载操作记录</button>
+    <div id="auditResult" class="result toolbar" role="status" aria-live="polite" hidden></div>
+  </section>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  let selectedHome = null;
+  let connectionSequence = 0;
+  const deviceCards = new Map();
+
+  const base = () => $('api').value.trim().replace(/\/+$/, '');
+  const headers = () => ({'Content-Type':'application/json', 'X-User-Id':$('user').value});
+
+  async function api(path, options = {}) {
+    const root = base();
+    if (!/^https?:\/\/[^/]+\/api\/v1$/i.test(root)) {
+      throw new Error('后端地址格式应为 http://主机:端口/api/v1');
+    }
+    const response = await fetch(root + path, {
+      ...options,
+      headers: {...headers(), ...(options.headers || {})}
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.detail || `请求失败（HTTP ${response.status}）`);
+    return payload;
+  }
+
+  function showError(node, error) {
+    node.textContent = error.message || '请求失败，请检查后端连接。';
+    node.classList.remove('success');
+    node.classList.add('error');
+  }
+
+  function showMessage(node, text, kind = '') {
+    node.textContent = text;
+    node.classList.remove('error', 'success');
+    if (kind) node.classList.add(kind);
+  }
+
+  function showModelWaitNotice(node, initialText) {
+    showMessage(node, initialText);
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      const seconds = Math.floor((Date.now() - startedAt) / 1000);
+      showMessage(node,
+        `仍在等待 Ollama 响应（已 ${seconds} 秒）。首次 RAG 建索引或大型模型推理可能较慢，请稍候。`);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }
+
+  function makeButton(text, handler, className = '') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    if (className) button.className = className;
+    button.addEventListener('click', handler);
+    return button;
+  }
+
+  async function connect() {
+    const sequence = ++connectionSequence;
+    selectedHome = null;
+    $('devices').replaceChildren();
+    deviceCards.clear();
+    $('homes').replaceChildren();
+    $('statusDevice').replaceChildren();
+    $('sceneSelect').replaceChildren();
+    $('sceneDescription').textContent = '请先连接并选择家庭以加载场景。';
+    $('auditResult').hidden = true;
+    showMessage($('connection'), '正在连接后端…');
+    try {
+      const households = await api('/households');
+      if (sequence !== connectionSequence) return;
+      showMessage($('connection'), households.length
+        ? `已连接，可访问 ${households.length} 个家庭。`
+        : '已连接，但当前演示用户没有可访问的家庭。', 'success');
+      for (const home of households) {
+        const button = makeButton(`${home.name}（${home.address}）`, () => loadDevices(home.id), 'secondary');
+        button.dataset.homeId = home.id;
+        $('homes').append(button);
+      }
+      if (households.length) await loadDevices(households[0].id, sequence);
+      else showMessage($('devices'), '没有可显示的设备。');
+    } catch (error) {
+      if (sequence !== connectionSequence) return;
+      showError($('connection'), error);
+    }
+  }
+
+  async function loadDevices(homeId, sequence = connectionSequence) {
+    selectedHome = homeId;
+    $('homes').querySelectorAll('button').forEach(button => {
+      button.classList.toggle('selected', Number(button.dataset.homeId) === homeId);
+    });
+    $('devices').textContent = '正在加载设备…';
+    try {
+      const list = await api(`/households/${homeId}/devices`);
+      if (sequence !== connectionSequence || selectedHome !== homeId) return;
+      $('devices').replaceChildren();
+      deviceCards.clear();
+      $('statusDevice').replaceChildren();
+      for (const device of list) {
+        const option = document.createElement('option');
+        option.value = device.id;
+        option.textContent = `${device.name} · ${device.id}`;
+        $('statusDevice').append(option);
+        const card = deviceCard(device, homeId, sequence);
+        deviceCards.set(Number(device.id), card);
+        $('devices').append(card);
+      }
+      if (!list.length) showMessage($('devices'), '该家庭目前没有设备。');
+      loadScenes(homeId, sequence);
+    } catch (error) {
+      if (sequence === connectionSequence) showError($('devices'), error);
+    }
+  }
+
+  async function loadScenes(homeId, sequence) {
+    const select = $('sceneSelect');
+    const description = $('sceneDescription');
+    select.replaceChildren();
+    showMessage($('sceneResult'), '正在加载场景…');
+    try {
+      const scenes = await api(`/households/${homeId}/scenes`);
+      if (sequence !== connectionSequence || selectedHome !== homeId) return;
+      for (const scene of scenes) {
+        const option = document.createElement('option');
+        option.value = scene.sceneId;
+        option.textContent = `${scene.name}（${scene.actionCount} 项操作）`;
+        option.dataset.description = scene.description || '';
+        select.append(option);
+      }
+      if (scenes.length) {
+        description.textContent = scenes[0].description || '执行该场景中预先配置的设备动作。';
+        showMessage($('sceneResult'), '选择场景后点击“执行场景”。');
+      } else {
+        description.textContent = '当前家庭没有预定义场景。';
+        showMessage($('sceneResult'), '没有可执行的场景。');
+      }
+    } catch (error) {
+      if (sequence !== connectionSequence || selectedHome !== homeId) return;
+      description.textContent = '场景列表加载失败。';
+      showError($('sceneResult'), error);
+    }
+  }
+
+  function deviceCard(device, homeId, sequence) {
+    const card = document.createElement('article');
+    card.className = 'device';
+    card.dataset.deviceId = device.id;
+    card.dataset.homeId = homeId;
+    const heading = document.createElement('div');
+    heading.className = 'device-heading';
+    const icon = document.createElement('span');
+    icon.className = 'device-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = deviceIcon(device.type);
+    const title = document.createElement('h3');
+    title.textContent = device.name;
+    heading.append(icon, title);
+    const room = document.createElement('div');
+    room.className = 'muted';
+    room.textContent = `${device.room} · ${device.type} · ID ${device.id}`;
+    const status = document.createElement('div');
+    status.className = 'status';
+    status.dataset.role = 'device-status';
+    const result = document.createElement('div');
+    result.className = 'muted';
+    result.setAttribute('role', 'status');
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    const addAction = (text, command, parameters = {}) => {
+      actions.append(makeButton(text, async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        showMessage(result, '正在执行…');
+        try {
+          const response = await api(`/devices/${device.id}/commands`, {
+            method: 'POST',
+            body: JSON.stringify({command, parameters})
+          });
+          if (selectedHome !== homeId || sequence !== connectionSequence
+              || deviceCards.get(Number(device.id)) !== card) return;
+          const updatedDevice = response.device || await api(`/devices/${device.id}`);
+          updateDeviceCard(card, updatedDevice);
+          showMessage(result, response.message || '操作已完成。', 'success');
+        } catch (error) {
+          showError(result, error);
+        } finally {
+          button.disabled = false;
+        }
+      }));
+    };
+    addAction('开启', 'powerOn');
+    addAction('关闭', 'powerOff');
+    if (device.type === 'LIGHT') {
+      addAction('亮度 50%', 'setBrightness', {brightness:50});
+      addAction('暖光', 'setColorTemperature', {colorTemperature:3000});
+    }
+    if (device.type === 'AIR_CONDITIONER') addAction('设为 26°C', 'setTemperature', {temperature:26});
+    if (device.type === 'SMART_LOCK') addAction('上锁', 'setLocked', {locked:true});
+    card.append(heading, room, status, actions, result);
+    updateDeviceCard(card, device);
+    return card;
+  }
+
+  function deviceIcon(type) {
+    return ({
+      LIGHT: '💡',
+      AIR_CONDITIONER: '❄️',
+      SMART_LOCK: '🔒',
+      BATHROOM_SCALE: '⚖️'
+    })[type] || '📟';
+  }
+
+  function updateDeviceCard(card, device) {
+    const status = card.querySelector('[data-role="device-status"]');
+    if (!status || Number(card.dataset.deviceId) !== Number(device.id)) return;
+    card.classList.toggle('is-online', Boolean(device.online));
+    card.classList.toggle('is-offline', !device.online);
+    card.classList.toggle('is-powered-on', Boolean(device.powerOn));
+    card.classList.toggle('is-powered-off', !device.powerOn);
+
+    const badges = [
+      {text: device.online ? '● 在线' : '○ 离线', className: device.online ? 'online' : 'offline'},
+      {text: device.powerOn ? '⏻ 已开启' : '⏻ 已关闭', className: device.powerOn ? 'power-on' : 'power-off'}
+    ];
+    status.replaceChildren(...badges.map(badge => {
+      const element = document.createElement('span');
+      element.className = `state-badge ${badge.className}`;
+      element.textContent = badge.text;
+      return element;
+    }), ...stateValues(device.state).map(value => {
+      const element = document.createElement('span');
+      element.className = 'state-value';
+      element.textContent = value;
+      return element;
+    }));
+    card.setAttribute('aria-label',
+      `${device.name}，${device.online ? '在线' : '离线'}，${device.powerOn ? '已开启' : '已关闭'}，${formatState(device.state)}`);
+  }
+
+  function stateValues(state = {}) {
+    const labels = {
+      currentTemperature: '🌡 当前',
+      targetTemperature: '🎯 设定',
+      brightness: '🔆 亮度',
+      colorTemperature: '🎨 色温',
+      locked: '🔒 门锁',
+      batteryLevel: '🔋 电量',
+      bodyMass: '⚖️ 体重'
+    };
+    return Object.entries(state).map(([key, value]) => {
+      if (key === 'locked') return `${labels[key]} ${value ? '已锁定' : '未锁定'}`;
+      if (key === 'brightness' || key === 'batteryLevel') return `${labels[key]} ${value}%`;
+      if (key === 'colorTemperature') return `${labels[key]} ${value}K`;
+      if (key.toLowerCase().includes('temperature')) return `${labels[key] || key} ${value}°C`;
+      if (key === 'bodyMass') return `${labels[key]} ${value}kg`;
+      return `${labels[key] || key} ${value}`;
+    });
+  }
+
+  function formatState(state = {}) {
+    const labels = {
+      currentTemperature: '当前温度',
+      targetTemperature: '设定温度',
+      brightness: '亮度',
+      colorTemperature: '色温',
+      locked: '门锁',
+      batteryLevel: '电量',
+      bodyMass: '体重'
+    };
+    const values = Object.entries(state).map(([key, value]) => {
+      const label = labels[key] || key;
+      if (key === 'locked') return `${label}${value ? '已锁定' : '未锁定'}`;
+      if (key === 'brightness' || key === 'batteryLevel') return `${label} ${value}%`;
+      if (key === 'colorTemperature') return `${label} ${value}K`;
+      if (key.toLowerCase().includes('temperature')) return `${label} ${value}°C`;
+      if (key === 'bodyMass') return `${label} ${value}kg`;
+      return `${label} ${value}`;
+    });
+    return values.length ? values.join(' · ') : '无状态属性';
+  }
+
+  $('connect').addEventListener('click', connect);
+  $('user').addEventListener('change', connect);
+  $('statusDevice').addEventListener('change', () => {
+    $('statusResult').textContent = '点击“查询状态”查看所选设备的最新状态。';
+  });
+  $('sceneSelect').addEventListener('change', () => {
+    $('sceneDescription').textContent =
+      $('sceneSelect').selectedOptions[0]?.dataset.description || '执行该场景中预先配置的设备动作。';
+  });
+
+  $('knowledgeForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = $('ask');
+    button.disabled = true;
+    const result = $('knowledge');
+    const stopWaitNotice = showModelWaitNotice(result, '检索中…');
+    try {
+      const data = await api('/knowledge/ask', {
+        method:'POST',
+        body:JSON.stringify({question:$('question').value.trim()})
+      });
+      result.replaceChildren();
+      result.classList.remove('error', 'success');
+      const answer = document.createElement('div');
+      answer.textContent = data.answer;
+      result.append(answer);
+      const citations = document.createElement('div');
+      citations.className = 'citation';
+      citations.textContent = data.citations.length
+        ? '来源：' + data.citations.map(c => `${c.sourceId} · ${c.title} / ${c.section}`).join('；')
+        : '没有可引用来源';
+      result.append(citations);
+    } catch (error) {
+      showError(result, error);
+    } finally {
+      stopWaitNotice();
+      button.disabled = false;
+    }
+  });
+
+  async function runAgentRequest(request, result, button, initialText) {
+    const stopWaitNotice = showModelWaitNotice(result, initialText);
+    button.disabled = true;
+    try {
+      const data = await api('/agent/sessions', {
+        method:'POST',
+        body:JSON.stringify(request)
+      });
+      if (selectedHome === request.householdId) {
+        const changedDeviceIds = new Set(data.events
+          .filter(item => item.deviceId && ['EXECUTED', 'SUCCEEDED', 'FAILED'].includes(item.decision))
+          .map(item => Number(item.deviceId)));
+        for (const deviceId of changedDeviceIds) {
+          const card = deviceCards.get(deviceId);
+          if (card && Number(card.dataset.homeId) === request.householdId) {
+            const updatedDevice = await api(`/devices/${deviceId}`);
+            updateDeviceCard(card, updatedDevice);
+          }
+        }
+      }
+      result.replaceChildren();
+      result.classList.remove('error', 'success');
+      const answer = document.createElement('div');
+      answer.textContent = data.answer;
+      result.append(answer);
+      for (const item of data.events) {
+        const eventLine = document.createElement('div');
+        eventLine.className = 'event';
+        eventLine.textContent = `${item.tool} · ${item.decision} · ${item.summary}`;
+        result.append(eventLine);
+      }
+      result.classList.add('success');
+    } catch (error) {
+      showError(result, error);
+    } finally {
+      stopWaitNotice();
+      button.disabled = false;
+    }
+  }
+
+  $('statusForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (selectedHome === null) {
+      showError($('statusResult'), new Error('请先连接并选择一个可访问的家庭。'));
+      return;
+    }
+    await runAgentRequest({
+      message: `查询设备 ${$('statusDevice').selectedOptions[0]?.textContent || ''} 的实时状态`,
+      householdId: selectedHome,
+      deviceId: Number($('statusDevice').value),
+      tool: 'device_status'
+    }, $('statusResult'), $('statusAsk'), '正在查询设备状态…');
+  });
+
+  $('sceneForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (selectedHome === null) {
+      showError($('sceneResult'), new Error('请先连接并选择一个可访问的家庭。'));
+      return;
+    }
+    const scene = $('sceneSelect').selectedOptions[0];
+    if (!scene) {
+      showError($('sceneResult'), new Error('当前家庭没有可执行的预定义场景。'));
+      return;
+    }
+    await runAgentRequest({
+      message: `执行场景 ${scene.textContent.replace(/（.*$/, '')}`,
+      householdId: selectedHome,
+      tool: 'scene_agent'
+    }, $('sceneResult'), $('sceneRun'), '正在执行预定义场景…');
+  });
+
+  $('singleCommandForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (selectedHome === null) {
+      showError($('singleCommandResult'), new Error('请先连接并选择一个可访问的家庭。'));
+      return;
+    }
+    await runAgentRequest({
+      message: $('singleCommandMessage').value.trim(),
+      householdId: selectedHome,
+      tool: 'natural_language_device_agent'
+    }, $('singleCommandResult'), $('singleCommandAsk'), '正在理解请求并等待 Ollama 调用工具…');
+  });
+
+  $('loadAudit').addEventListener('click', async () => {
+    const result = $('auditResult');
+    result.hidden = false;
+    showMessage(result, '正在读取审计记录…');
+    try {
+      const entries = await api('/agent/audit');
+      result.replaceChildren();
+      if (!entries.length) {
+        result.textContent = '当前演示用户暂无操作记录。';
+        return;
+      }
+      for (const entry of entries.slice().reverse()) {
+        const row = document.createElement('div');
+        row.className = 'event';
+        row.textContent = `${entry.at} · ${entry.tool} · ${entry.decision} · 家庭 ${entry.householdId}`
+          + (entry.deviceId === null ? '' : ` · 设备 ${entry.deviceId}`)
+          + ` · ${entry.resultSummary}`;
+        result.append(row);
+      }
+    } catch (error) {
+      showError(result, error);
+    }
+  });
+
+  connect();
+</script>
+</body>
+</html>

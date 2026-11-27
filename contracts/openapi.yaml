@@ -1,0 +1,259 @@
+openapi: 3.0.3
+info:
+  title: HomeSphere Lab06 Student Backend API
+  version: 1.0.0
+  description: Course-local API. X-User-Id is a demo identity header, not production authentication. Web UI calls only this backend; the backend calls the in-process DeviceSimulator Java interface.
+servers:
+  - url: http://localhost:8081/api/v1
+paths:
+  /health:
+    get:
+      summary: Backend health
+      responses:
+        "200":
+          description: Healthy
+  /households:
+    get:
+      summary: List households visible to the current demo user
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: Household list
+        "401":
+          description: Invalid demo user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /households/{householdId}/devices:
+    get:
+      summary: List devices in an authorized household
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - in: path
+          name: householdId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Device list }
+        "403":
+          description: Household access denied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /devices/{deviceId}:
+    get:
+      summary: Read current simulator state
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - in: path
+          name: deviceId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Device state }
+        "404": { description: Device not found }
+        "403":
+          description: Household access denied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /devices/{deviceId}/commands:
+    post:
+      summary: Execute a whitelisted, validated simulator command
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - in: path
+          name: deviceId
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [command]
+              properties:
+                command: { type: string, enum: [powerOn, powerOff, setTemperature, setBrightness, setColorTemperature, setLocked] }
+                parameters: { type: object, additionalProperties: true }
+                confirmationToken: { type: string }
+                idempotencyKey: { type: string }
+      responses:
+        "200": { description: Command result }
+        "400": { description: Invalid command or argument }
+        "403": { description: Unauthorized operation }
+        "404": { description: Device not found }
+        "503": { description: Device is offline or temporarily unavailable }
+  /households/{householdId}/scenes:
+    get:
+      summary: List scenes in an authorized household
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - in: path
+          name: householdId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Scene summaries without domain-object references
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [sceneId, name, description, actionCount]
+                  properties:
+                    sceneId: { type: integer }
+                    name: { type: string }
+                    description: { type: string }
+                    actionCount: { type: integer }
+        "403":
+          description: Household access denied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /households/{householdId}/scenes/{sceneId}/trigger:
+    post:
+      summary: Execute the scene actions in configured order
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - in: path
+          name: householdId
+          required: true
+          schema: { type: integer }
+        - in: path
+          name: sceneId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Per-action execution results; failed scenes may be partial
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sceneId, sceneName, successful, actions]
+                properties:
+                  sceneId: { type: integer }
+                  sceneName: { type: string }
+                  successful: { type: boolean }
+                  actions:
+                    type: array
+                    items:
+                      type: object
+                      required: [index, deviceId, command, status, message]
+                      properties:
+                        index: { type: integer }
+                        deviceId: { type: integer }
+                        command: { type: string }
+                        status: { type: string, enum: [SUCCEEDED, FAILED, NOT_RUN] }
+                        message: { type: string }
+        "403":
+          description: Household access denied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Household or scene not found
+  /knowledge/ask:
+    post:
+      summary: Ask the local course knowledge base
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string }
+      responses:
+        "200":
+          description: Answer, abstention flag, and source citations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [question, answer, abstained, citations]
+                properties:
+                  question: { type: string }
+                  answer: { type: string }
+                  abstained: { type: boolean }
+                  citations:
+                    type: array
+                    items:
+                      type: object
+                      required: [sourceId, title, section]
+                      properties:
+                        sourceId: { type: string }
+                        title: { type: string }
+                        section: { type: string }
+  /agent/sessions:
+    post:
+      summary: Run a tool-limited observable agent session
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string }
+                householdId: { type: integer }
+                tool: { type: string, enum: [list_devices, device_status, knowledge_search, device_command, scene_agent, natural_language_device_agent, single_command_agent] }
+                deviceId: { type: integer }
+                command: { type: string }
+                parameters: { type: object, additionalProperties: true }
+                confirmationToken: { type: string }
+      responses:
+        "200":
+          description: Answer, bounded observable tool events, and current-user audit entry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessionId, answer, events]
+                properties:
+                  sessionId: { type: string }
+                  answer: { type: string }
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      required: [tool, decision, summary, deviceId]
+                      properties:
+                        tool: { type: string }
+                        decision: { type: string }
+                        summary: { type: string }
+                        deviceId: { type: integer, nullable: true }
+  /agent/audit:
+    get:
+      summary: List current user's demo agent audit entries
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200": { description: Audit list }
+components:
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, detail, instance, traceId]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        traceId: { type: string }
+  parameters:
+    UserId:
+      in: header
+      name: X-User-Id
+      required: false
+      description: Demo-only identity selector; defaults to user 1.
+      schema: { type: integer, default: 1 }
