@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeSphere · 智能家居 Java 后端</title>
+<meta name="description" content="HomeSphere：基于 Java 21 与 Spring Boot 的智能家居后端，包含 REST 服务、RAG 知识问答与受控的自然语言设备控制。">
+<style>
+  :root {
+    color-scheme: light;
+    font: 15px/1.65 system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #1d2a3a;
+    background: #f1f5f9;
+    --line: #dbe3ed;
+    --muted: #607086;
+    --brand: #1769aa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 13px/1.5 Consolas, "Courier New", monospace; background: #eef3f8; padding: 2px 5px; border-radius: 4px; }
+  pre { margin: 0; padding: 14px 16px; overflow-x: auto; background: #13243a; color: #e3ecf5; border-radius: 8px; font: 13px/1.6 Consolas, "Courier New", monospace; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+  /* 顶部 */
+  header { background: #13243a; color: #fff; padding: 54px 0 44px; }
+  header h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: .5px; }
+  header .tagline { margin: 0 0 22px; color: #b7c6d9; font-size: 17px; max-width: 720px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+  .badge { display: inline-block; padding: 4px 11px; border-radius: 999px; background: #1f3a57; color: #cfe0f1; font-size: 13px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .cta a { display: inline-block; padding: 10px 18px; border-radius: 8px; font-weight: 600; }
+  .cta a:hover { text-decoration: none; opacity: .9; }
+  .cta .primary { background: #fff; color: #13243a; }
+  .cta .ghost { border: 1px solid #5f7a96; color: #dbe7f3; }
+
+  /* 区块 */
+  main { padding: 36px 0 60px; }
+  section { margin-bottom: 44px; }
+  h2 { margin: 0 0 16px; font-size: 22px; }
+  h3 { margin: 0 0 6px; font-size: 16px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .lead { font-size: 16px; max-width: 780px; }
+
+  /* 功能卡片 */
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px; box-shadow: 0 3px 12px #14283d0a; }
+  .card p { margin: 0; font-size: 14px; color: #3a4a5c; }
+  .card .icon { font-size: 22px; margin-bottom: 8px; }
+
+  /* 架构图 */
+  .arch { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 22px; box-shadow: 0 3px 12px #14283d0a; }
+  .lane { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .node { flex: 1 1 140px; border: 1px solid #c8d3df; border-radius: 10px; padding: 12px 14px; background: #f7fafc; text-align: center; }
+  .node strong { display: block; margin-bottom: 4px; }
+  .node span { font-size: 12px; color: var(--muted); }
+  .node.api { background: #e8f2fb; border-color: #92c8ee; }
+  .node.ai { background: #f3ecfb; border-color: #d3bde8; }
+  .arrow { align-self: center; color: #7c8fa3; font-size: 18px; }
+  .arch .caption { margin: 12px 0 0; }
+
+  /* 取舍 */
+  .choices { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .choice { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 10px; padding: 14px 16px; }
+  .choice p { margin: 0; font-size: 14px; color: #3a4a5c; }
+
+  /* API 表 */
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 14px; }
+  th, td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { background: #eef3f8; font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  td code { white-space: nowrap; }
+  .method { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #e0f5e8; color: #17643a; }
+
+  /* 运行 */
+  .steps { display: grid; gap: 14px; }
+  .step { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; }
+  .step .n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #e8f2fb; color: var(--brand); font-weight: 600; font-size: 13px; }
+  .step .body { min-width: 0; }
+  .step pre { margin-top: 8px; }
+
+  footer { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 640px) {
+    header h1 { font-size: 28px; }
+    .arrow { display: none; }
+    .lane { flex-direction: column; }
+    .node { flex: 1 1 auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>HomeSphere</h1>
+    <p class="tagline">一个面向智能家居场景的 Java 后端：把「家庭 - 房间 - 设备 - 场景 - 能耗」这套领域模型从命令行程序一路演进成 REST 服务，并在其上接入 RAG 知识问答与受控的自然语言设备控制。</p>
+    <div class="badges">
+      <span class="badge">Java 21</span>
+      <span class="badge">Spring Boot 4.1</span>
+      <span class="badge">Spring AI 2.0</span>
+      <span class="badge">Ollama · qwen3:8b / bge-m3</span>
+      <span class="badge">JUnit</span>
+    </div>
+    <div class="cta">
+      <a class="primary" href="https://github.com/zhanglinglin00/homesphere">查看源码</a>
+      <a class="ghost" href="#run">本地运行</a>
+      <a class="ghost" href="#api">API 一览</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <h2>它能做什么</h2>
+    <p class="lead">这是一个课程实验项目的最后一版（Lab06）。前五版——UML 建模、JUnit 测试、命令界面、设计模式与多格式导出、文件解析与 Swing 界面——的成果都沉淀在这里。领域模型没有重写，只是每一层换上了更结实的边界。</p>
+    <div class="grid">
+      <div class="card"><div class="icon">🏠</div><h3>家庭与成员权限</h3><p>成员权限校验，非成员访问一律拒绝；管理员可管理家庭。</p></div>
+      <div class="card"><div class="icon">💡</div><h3>设备控制</h3><p>3 个房间、7 台设备、4 类设备（空调 / 灯 / 智能门锁 / 体脂秤）。开关、温度、亮度与色温、上锁，参数越界拒绝执行且不改状态。</p></div>
+      <div class="card"><div class="icon">-scenes">🎬</div><h3>场景联动</h3><p>3 个预设场景（早安 / 离家 / 影院），共 18 条动作，一键触发并逐条回报结果。</p></div>
+      <div class="card"><div class="icon">📚</div><h3>RAG 知识问答</h3><p>6 篇设备知识文档做向量检索，回答附带原文出处，资料不足时明确拒答。</p></div>
+      <div class="card"><div class="icon">🗣️</div><h3>自然语言控制</h3><p>一句话拆成多条设备操作，最多 10 项，逐项返回执行事件；门锁解锁等危险操作不开放。</p></div>
+      <div class="card"><div class="icon">🧾</div><h3>持久化与导出</h3><p>启动时解析 <code>household.dat</code>（一行内嵌 <code>actions=[...]</code> 嵌套数组），失败整体回滚并带行号报错；设备清单可导出 JSON / HTML / XML。</p></div>
+      <div class="card"><div class="icon">🖥️</div><h3>三套界面</h3><p>命令行菜单、Swing 桌面端、浏览器端（原生 HTML/CSS/JS 单文件，无需构建工具）。</p></div>
+      <div class="card"><div class="icon">🧭</div><h3>审计日志</h3><p>Agent 的每次调用按用户维度留痕，可查询。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>整体结构</h2>
+    <div class="arch">
+      <div class="lane">
+        <div class="node"><strong>浏览器 / 命令行 / Swing</strong><span>三套入口</span></div>
+        <div class="arrow">→</div>
+        <div class="node api"><strong>REST 控制器</strong><span>/api/v1 · DTO · Problem 响应</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><strong>应用服务</strong><span>成员权限校验 · 状态映射</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><strong>设备模拟器</strong><span>进程内，内存态</span></div>
+      </div>
+      <div class="lane">
+        <div class="node ai"><strong>知识问答（RAG）</strong><span>ChatClient + VectorStore · 6 篇文档</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><strong>本地 Ollama</strong><span>qwen3:8b 对话 · bge-m3 嵌入</span></div>
+      </div>
+      <div class="lane">
+        <div class="node ai"><strong>自然语言 Agent</strong><span>规划 → 命令工具（白名单 + 参数范围 + 归属校验）</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><strong>应用服务</strong><span>与直接控制走同一条路径</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><strong>审计日志</strong><span>按用户留痕</span></div>
+      </div>
+      <p class="caption muted">设备模拟器只在进程内，不暴露 HTTP；换成真实网关时替换的是 <code>DeviceSimulator</code> 的实现。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>设计上的几个取舍</h2>
+    <div class="choices">
+      <div class="choice"><h3>模拟器不暴露 HTTP</h3><p>下位协议没定之前加一层远程调用只会多一个不可靠环节。</p></div>
+      <div class="choice"><h3>接口不返回领域对象</h3><p>全部走 DTO，领域模型改动不会直接改变对外契约。</p></div>
+      <div class="choice"><h3>模型只做翻译，不做决策</h3><p>设备目录由服务端注入，模型只能在给定 ID 内选；命令白名单、参数范围、归属校验都落在工具层。模型说「已完成」不算数，以逐项事件为准。</p></div>
+      <div class="choice"><h3>提示词不是安全边界</h3><p>知识问答的提示里要求「资料不足就说无法回答」，检索结果按来源去重后随回答返回，便于核对。</p></div>
+    </div>
+  </section>
+
+  <section id="api">
+    <h2>API 一览</h2>
+    <p class="muted" style="margin-bottom:12px">身份通过请求头 <code>X-User-Id</code> 传入。错误统一返回 Problem 风格响应体：越界参数 400、无权限 403、资源不存在 404。</p>
+    <table>
+      <thead><tr><th style="width:70px">方法</th><th>路径</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><span class="method">GET</span></td><td><code>/api/v1/health</code></td><td>健康检查</td></tr>
+        <tr><td><span class="method">GET</span></td><td><code>/api/v1/households</code></td><td>当前用户可见的家庭</td></tr>
+        <tr><td><span class="method">GET</span></td><td><code>/api/v1/households/{id}/devices</code></td><td>家庭下的设备列表</td></tr>
+        <tr><td><span class="method">GET</span></td><td><code>/api/v1/devices/{id}</code></td><td>单台设备状态</td></tr>
+        <tr><td><span class="method">POST</span></td><td><code>/api/v1/devices/{id}/commands</code></td><td>下发设备命令</td></tr>
+        <tr><td><span class="method">GET</span></td><td><code>/api/v1/households/{id}/scenes</code></td><td>场景列表</td></tr>
+        <tr><td><span class="method">POST</span></td><td><code>/api/v1/households/{id}/scenes/{sceneId}/trigger</code></td><td>触发场景</td></tr>
+        <tr><td><span class="method">POST</span></td><td><code>/api/v1/knowledge/ask</code></td><td>知识问答（带出处）</td></tr>
+        <tr><td><span class="method">POST</span></td><td><code>/api/v1/agent/sessions</code></td><td>自然语言指令</td></tr>
+        <tr><td><span class="method">GET</span></td><td><code>/api/v1/agent/audit</code></td><td>Agent 审计记录</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="run">
+    <h2>本地运行</h2>
+    <p class="muted" style="margin-bottom:14px">环境：JDK 21、Maven 3.9+。知识问答与自然语言总结需要一个本地 Ollama；不启动也能跑，相关接口会降级返回提示。</p>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><div class="body"><h3>克隆仓库并进入 Lab06 目录</h3><pre><code>git clone https://github.com/zhanglinglin00/homesphere.git
+cd homesphere/lab06</code></pre></div></div>
+      <div class="step"><div class="n">2</div><div class="body"><h3>运行测试</h3><pre><code>mvn test          # 9 个用例</code></pre></div></div>
+      <div class="step"><div class="n">3</div><div class="body"><h3>启动服务</h3><pre><code>mvn spring-boot:run</code></pre><p class="muted" style="margin-top:8px">启动后打开 <code>http://localhost:8081</code> 就是浏览器端界面。</p></div></div>
+      <div class="step"><div class="n">4</div><div class="body"><h3>用 curl 试一下接口</h3><pre><code>curl http://localhost:8081/api/v1/households -H "X-User-Id: 1"
+
+curl -X POST http://localhost:8081/api/v1/devices/2929/commands \
+     -H "X-User-Id: 1" -H "Content-Type: application/json" \
+     -d '{"command":"setTemperature","params":{"temperature":24}}'</code></pre><p class="muted" style="margin-top:8px">若用外部模型服务，可加 <code>-Popenai</code> 并配置对应密钥；Ollama 地址与模型名通过 <code>OLLAMA_BASE_URL</code>、<code>OLLAMA_CHAT_MODEL</code>、<code>OLLAMA_EMBEDDING_MODEL</code> 覆盖。</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>已知限制</h2>
+    <ul>
+      <li>数据是内存态，进程重启回到 <code>household.dat</code> 的初始状态</li>
+      <li>设备模拟器只模拟状态变化，不模拟网络延迟与故障</li>
+      <li>向量库为进程内实现，文档在首次问答时才导入（重复调用不会重复导入）</li>
+      <li>浏览器端界面没有任何构建工具，因此没有组件化与状态管理</li>
+    </ul>
+  </section>
+
+  <footer>
+    HomeSphere · 课程实验项目，仅供学习参考 · <a href="https://github.com/zhanglinglin00/homesphere">GitHub 仓库</a>
+  </footer>
+</main>
+
+</body>
+</html>
