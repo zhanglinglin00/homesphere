@@ -120,7 +120,7 @@
     <div class="grid">
       <div class="card"><div class="icon">🏠</div><h3>家庭与成员权限</h3><p>成员权限校验，非成员访问一律拒绝；管理员可管理家庭。</p></div>
       <div class="card"><div class="icon">💡</div><h3>设备控制</h3><p>3 个房间、7 台设备、4 类设备（空调 / 灯 / 智能门锁 / 体脂秤）。开关、温度、亮度与色温、上锁，参数越界拒绝执行且不改状态。</p></div>
-      <div class="card"><div class="icon">-scenes">🎬</div><h3>场景联动</h3><p>3 个预设场景（早安 / 离家 / 影院），共 18 条动作，一键触发并逐条回报结果。</p></div>
+      <div class="card"><div class="icon">🎬</div><h3>场景联动</h3><p>3 个预设场景（早安 / 离家 / 影院），共 18 条动作，一键触发并逐条回报结果。</p></div>
       <div class="card"><div class="icon">📚</div><h3>RAG 知识问答</h3><p>6 篇设备知识文档做向量检索，回答附带原文出处，资料不足时明确拒答。</p></div>
       <div class="card"><div class="icon">🗣️</div><h3>自然语言控制</h3><p>一句话拆成多条设备操作，最多 10 项，逐项返回执行事件；门锁解锁等危险操作不开放。</p></div>
       <div class="card"><div class="icon">🧾</div><h3>持久化与导出</h3><p>启动时解析 <code>household.dat</code>（一行内嵌 <code>actions=[...]</code> 嵌套数组），失败整体回滚并带行号报错；设备清单可导出 JSON / HTML / XML。</p></div>
